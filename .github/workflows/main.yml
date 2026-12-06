@@ -1,0 +1,28 @@
+name: Development Build
+on:
+  push:
+    branches:
+    - main
+jobs:
+  build-linux-arm:
+    name: Build
+    strategy:
+      matrix:
+        target: [armv7-unknown-linux-musleabihf]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@v7
+    - name: Install cross-compilation toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-arm-linux-gnueabihf
+    - name: Install additional Rust target
+      run: rustup target add ${{ matrix.target }}
+    - name: Build
+      run: cargo install --root . --path . --target ${{ matrix.target }}
+    - name: Upload binary
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.target }}
+        path: bin/simple-pbx
