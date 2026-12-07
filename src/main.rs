@@ -1,13 +1,14 @@
+use self::server::Server;
 use clap::Parser;
 use erdp::ErrorDisplay;
 use futures::poll;
-use std::net::{Ipv6Addr, SocketAddrV6};
 use std::num::NonZero;
 use std::pin::pin;
 use std::process::ExitCode;
 use std::task::Poll;
-use tokio::net::TcpListener;
 use tokio::select;
+
+mod server;
 
 fn main() -> ExitCode {
     let args = Args::parse();
@@ -42,39 +43,36 @@ async fn run(args: Args) -> ExitCode {
         return v;
     }
 
-    // Create SIP server.
-    let addr = SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, args.port.into(), 0, 0);
-    let server = match TcpListener::bind(&addr).await {
+    // Create proxy server.
+    let mut server = match Server::new(args.port).await {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("Failed to create SIP server on {}: {}.", addr, e.display());
+            eprintln!("Failed to create proxy server: {}.", e.display());
             return ExitCode::FAILURE;
         }
     };
 
-    println!("Listening for SIP connection on {addr}.");
+    println!("SIP proxy server running on {}.", server.addr());
 
-    // Dispatch SIP connections.
+    // Dispatch SIP requests.
     loop {
-        let (sock, addr) = select! {
+        select! {
             biased;
             v = exit.as_mut() => break v,
-            v = server.accept() => match v {
+            v = server.recv() => match v {
                 Ok(v) => v,
                 Err(e) => {
-                    eprintln!("Failed to accept SIP connection: {}.", e.display());
+                    eprintln!("Failed to receive SIP request: {}.", e.display());
                     continue;
                 },
             }
-        };
-
-        println!("New connection from {addr}.");
+        }
     }
 }
 
 #[derive(Parser)]
 struct Args {
-    /// Port to listen for SIP.
+    /// Port to start SIP proxy server.
     #[arg(long, value_name = "PORT", default_value_t = NonZero::new(5060).unwrap())]
     port: NonZero<u16>,
 }
