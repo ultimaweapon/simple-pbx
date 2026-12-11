@@ -1,4 +1,4 @@
-use self::server::Server;
+use self::sip::Server;
 use clap::Parser;
 use erdp::ErrorDisplay;
 use futures::poll;
@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use std::task::Poll;
 use tokio::select;
 
-mod server;
+mod sip;
 
 fn main() -> ExitCode {
     let args = Args::parse();
