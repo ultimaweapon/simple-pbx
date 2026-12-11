@@ -50,6 +50,10 @@ impl Server {
     pub async fn recv(&mut self) -> Result<(), RecvError> {
         loop {
             select! {
+                v = self.connections.wait() => match v {
+                    Ok(_) => todo!(),
+                    Err(_) => todo!(),
+                },
                 v = self.udp.recv_from(&mut self.buf) => match v {
                     Ok(_) => todo!(),
                     Err(_) => todo!(),
