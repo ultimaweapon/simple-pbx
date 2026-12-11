@@ -5,6 +5,7 @@ use futures::poll;
 use std::num::NonZero;
 use std::pin::pin;
 use std::process::ExitCode;
+use std::rc::Rc;
 use std::task::Poll;
 use tokio::select;
 
@@ -44,7 +45,8 @@ async fn run(args: Args) -> ExitCode {
     }
 
     // Create proxy server.
-    let mut server = match Server::new(args.port).await {
+    let sip = Rc::default();
+    let mut server = match Server::new(&sip, args.port).await {
         Ok(v) => v,
         Err(e) => {
             eprintln!("Failed to create proxy server: {}.", e.display());
@@ -56,7 +58,7 @@ async fn run(args: Args) -> ExitCode {
 
     // Dispatch SIP requests.
     loop {
-        select! {
+        let r = select! {
             biased;
             v = exit.as_mut() => break v,
             v = server.recv() => match v {
@@ -66,7 +68,7 @@ async fn run(args: Args) -> ExitCode {
                     continue;
                 },
             }
-        }
+        };
     }
 }
 

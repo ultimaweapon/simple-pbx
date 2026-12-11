@@ -8,9 +8,10 @@ clap = { version = "4.6.10", features = ["derive", "help", "std", "usage"], defa
 erdp = "0.2.1"
 futures = { version = "0.3.34", features = ["async-await"], default-features = false }
 libc = "0.2.191"
+rustc-hash = "2.1.4"
 slab = "0.4.12"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["macros", "net", "rt", "signal"] }
+tokio = { version = "1.54.1", features = ["macros", "net", "rt", "signal", "sync"] }
 
 [profile.dev]
 panic = "abort"
