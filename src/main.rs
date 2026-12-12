@@ -1,4 +1,4 @@
-use self::sip::Server;
+use self::sip::{Request, Server, Sip};
 use clap::Parser;
 use erdp::ErrorDisplay;
 use futures::poll;
@@ -44,17 +44,33 @@ async fn run(args: Args) -> ExitCode {
         return v;
     }
 
-    // Create proxy server.
-    let sip = Rc::default();
-    let mut server = match Server::new(&sip, args.port).await {
+    // Register with SIP proxy server.
+    let sip = Rc::new(Sip::default());
+
+    if let Some(proxy) = &args.proxy_host {
+        // Construct REGISTER request.
+        let req = Request::new(sip.clone());
+
+        println!("Sending register to SIP proxy {}...", proxy);
+
+        // Send REGISTER request.
+        let r = select! {
+            biased;
+            v = exit.as_mut() => return v,
+            v = req.send() => v,
+        };
+    }
+
+    // Create SIP server.
+    let mut server = match Server::new(sip, args.port).await {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("Failed to create proxy server: {}.", e.display());
+            eprintln!("Failed to create SIP server: {}.", e.display());
             return ExitCode::FAILURE;
         }
     };
 
-    println!("SIP proxy server running on {}.", server.addr());
+    println!("SIP server running on {}.", server.addr());
 
     // Dispatch SIP requests.
     loop {
@@ -64,7 +80,7 @@ async fn run(args: Args) -> ExitCode {
             v = server.recv() => match v {
                 Ok(v) => v,
                 Err(e) => {
-                    eprintln!("Failed to receive SIP request: {}.", e.display());
+                    eprintln!("Failed to receive SIP message: {}.", e.display());
                     continue;
                 },
             }
@@ -74,7 +90,15 @@ async fn run(args: Args) -> ExitCode {
 
 #[derive(Parser)]
 struct Args {
-    /// Port to start SIP proxy server.
-    #[arg(long, value_name = "PORT", default_value_t = NonZero::new(5060).unwrap())]
+    /// Port to start SIP server.
+    #[arg(long, value_name = "NUMBER", default_value_t = NonZero::new(5060).unwrap())]
     port: NonZero<u16>,
+
+    /// Host name of SIP proxy server to connect to.
+    #[arg(long, value_name = "NAME")]
+    proxy_host: Option<Box<str>>,
+
+    /// Port of SIP proxy server to connect to.
+    #[arg(long, value_name = "NUMBER", default_value_t = NonZero::new(5060).unwrap())]
+    proxy_port: NonZero<u16>,
 }

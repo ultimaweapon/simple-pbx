@@ -19,7 +19,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub async fn new(sip: &Rc<Sip>, port: NonZero<u16>) -> Result<Box<Self>, ServerError> {
+    pub async fn new(sip: Rc<Sip>, port: NonZero<u16>) -> Result<Box<Self>, ServerError> {
         // For any port and interface that a server listens on for UDP, it MUST listen on that same
         // port and interface for TCP.
         let addr = SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, port.into(), 0, 0);
@@ -32,7 +32,7 @@ impl Server {
         let connections = Epoll::new().map_err(ServerError::CreateEpoll)?;
 
         Ok(Box::new(Self {
-            sip: sip.clone(),
+            sip,
             addr,
             udp,
             tcp,
