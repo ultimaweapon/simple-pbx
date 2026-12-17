@@ -48,10 +48,21 @@ async fn run(args: Args) -> ExitCode {
     let sip = Rc::new(Sip::default());
 
     if let Some(proxy) = &args.proxy_host {
-        // Construct REGISTER request.
-        let req = Request::new(sip.clone());
-
         println!("Sending register to SIP proxy {}...", proxy);
+
+        // Construct REGISTER request.
+        let port = args.proxy_port;
+        let mut req = select! {
+            biased;
+            v = exit.as_mut() => return v,
+            v = Request::new(&sip, proxy, port) => match v {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("Failed to connect to {}:{}: {}.", proxy, port, e.display());
+                    return ExitCode::FAILURE;
+                },
+            }
+        };
 
         // Send REGISTER request.
         let r = select! {

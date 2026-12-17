@@ -1,7 +1,10 @@
+use thiserror::Error;
 use tokio::net::{TcpStream, UdpSocket};
 
-/// SIP response received from client connection or to be sent for the request received from the
+/// SIP response received from client connection or to be sent for the request received from our
 /// server.
+///
+/// This will never received from our server since outbound requests always use TCP.
 pub struct Response {
     transport: Transport,
 }
@@ -30,7 +33,7 @@ impl Response {
 
     /// # Panics
     /// If this response was received from our client.
-    pub async fn send(self) {
+    pub async fn send(self) -> Result<(), std::io::Error> {
         match self.transport {
             Transport::Udp(sock) => todo!(),
             Transport::Tcp(sock) => todo!(),
@@ -49,4 +52,8 @@ enum Transport {
 }
 
 /// Reason why [Response] fails to construct.
-pub enum ResponseError {}
+#[derive(Debug, Error)]
+pub enum ResponseError {
+    #[error("couldn't send the request")]
+    SendRequest(#[source] std::io::Error),
+}

@@ -1,41 +1,60 @@
-use super::{Response, Sip};
+use super::{Response, ResponseError, Sip};
+use std::num::NonZero;
 use std::rc::Rc;
 use tokio::net::{TcpStream, UdpSocket};
 
 /// SIP request received via SIP server or to be sent from SIP client.
 pub struct Request {
     sip: Rc<Sip>,
-    transport: Option<Transport>,
+    ty: RequestType,
 }
 
 impl Request {
-    #[inline]
-    pub fn new(sip: Rc<Sip>) -> Self {
-        Self {
-            sip,
-            transport: None,
-        }
+    /// Create a new outbound request.
+    ///
+    /// # Cancel safety
+    /// This method is cancel safe.
+    pub async fn new(
+        sip: &Rc<Sip>,
+        dest: &str,
+        port: NonZero<u16>,
+    ) -> Result<Self, std::io::Error> {
+        let transport = TcpStream::connect((dest, port.get())).await?;
+
+        Ok(Self {
+            sip: sip.clone(),
+            ty: RequestType::Outbound(transport),
+        })
     }
 
     /// # Panics
-    /// If this request was not received from our server.
+    /// If this request is an outbound.
     #[inline]
     pub fn into_response(self) -> Response {
-        match self.transport {
-            Some(v) => todo!(),
-            None => panic!("attempt to create a response for client request"),
+        match self.ty {
+            RequestType::Inbound(v) => todo!(),
+            RequestType::Outbound(_) => {
+                panic!("attempt to create a response from outbound request");
+            }
         }
     }
 
     /// # Panics
-    /// If this request was received from the server.
-    pub async fn send(self) -> Response {
-        if self.transport.is_some() {
-            panic!("attemp to send a received request");
-        }
+    /// If this request is an inbound.
+    pub async fn send(self) -> Result<Response, ResponseError> {
+        let transport = match self.ty {
+            RequestType::Inbound(_) => panic!("attemp to send an inbound request"),
+            RequestType::Outbound(v) => v,
+        };
 
-        Response::from_client(todo!())
+        Ok(Response::from_client(todo!()))
     }
+}
+
+/// Type of [Request].
+enum RequestType {
+    Inbound(Transport),
+    Outbound(TcpStream),
 }
 
 /// Encapsulates a socket that our server used to received a [Request].
